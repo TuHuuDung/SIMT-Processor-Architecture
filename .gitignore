@@ -1,0 +1,28 @@
+# Simulation outputs
+*.vcd
+*.fst
+*.lxt
+*.lxt2
+*.vvp
+*.out
+*.log
+*.jou
+*.wlf
+
+# Temporary/build directories
+build/
+tmp/
+.cache/
+
+# Editor / OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*~
+
+# Python helper caches
+__pycache__/
+*.py[cod]
+
+# Keep result templates and curated reports; ignore only generated scratch data.

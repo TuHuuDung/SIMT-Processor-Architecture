@@ -1,0 +1,4 @@
+configuration,lanes,scheduler,workload,execution_cycles,completed_operations,throughput_ops_per_cycle,lane_utilization,tool_version,notes
+4-lane baseline,4,simple,dependency_example,,,,,,
+4-lane comparison,4,readiness-aware,dependency_example,,,,,,
+8-lane scaling,8,simple,dependency_example,,,,,,
