@@ -25,8 +25,9 @@ Record each module's purpose, ports, state, and verification plan here before in
   asynchronous active high.
 - `cycle_counter` increments on rising edges where `enable` is high and has an
   asynchronous active-high reset.
-- `simt_top` connects the decoder, four-lane datapath, and cycle counter. It
-  does not connect the standalone scheduler or scoreboard.
+- `simt_top` connects the decoder, scoreboard, both scheduler choices, four-lane
+  datapath, and cycle counter. Simple mode stalls when its selected group is
+  unready; ready-aware mode can select another ready request.
 - Both schedulers are combinational fixed-priority selectors. The simple
   scheduler selects the lowest numbered requested group; the ready scheduler
   also requires that group's ready bit.

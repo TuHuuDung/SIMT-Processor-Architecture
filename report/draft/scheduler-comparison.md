@@ -1,0 +1,55 @@
+# Scheduler comparison (draft)
+
+## Goal
+
+Compare the fixed-priority simple scheduler with the readiness-aware scheduler
+on the same small workload. Both selectors give the lowest numbered eligible
+group priority. The difference is that the ready-aware selector skips a
+requested group when the scoreboard says it is waiting on a dependency.
+
+## Workload and measurement
+
+The testbench starts with two requested operations. Group 0 depends on group 2,
+which is already in flight when measurement begins. Group 1 is independent.
+The in-flight prerequisite completes at the end of measured cycle 1. The
+scoreboard tracks group readiness, and the testbench instantiates both actual
+scheduler RTL modules. A cycle is counted for each scheduling opportunity from
+the first request until both requested operations issue. The prerequisite is
+not counted as one of the two measured operations.
+
+## Result
+
+| Scheduler | Cycles | Operations | Throughput (operations/cycle) |
+|---|---:|---:|---:|
+| Simple | 4 | 2 | 0.50 |
+| Readiness-aware | 3 | 2 | 0.67 |
+
+For this testbench workload, readiness-aware scheduling saves one cycle (25%
+fewer measured cycles) and raises measured throughput from 0.50 to 0.67
+operations per cycle. The simple scheduler selects blocked group 0 in cycles 0
+and 1, so no requested operation issues during those opportunities. The
+readiness-aware scheduler issues independent group 1 in cycle 0, waits during
+cycle 1 while the prerequisite completes, and issues group 0 in cycle 2.
+
+## Scope and limitations
+
+This is a small simulated workload, not a full processor program. Both
+schedulers, their scoreboards, and the four-lane datapaths are connected through
+two `simt_top` instances. The two groups use the same packed lane operands; the
+test checks that issued operations produce the expected lane results. The
+dependency completion timing is a testbench assumption, and the result only
+demonstrates the expected benefit when a blocked group and independent ready
+work overlap. It is not a general GPU speedup claim. Lane utilization and
+hardware resource usage are not measured by this test.
+
+## Reproduction
+
+From the repository root, compile and run:
+
+```bash
+iverilog -g2012 -s tb_scheduler_comparison -o /tmp/tb_scheduler_comparison.vvp src/rtl/alu/alu_8bit.v src/rtl/lane/simt_lane.v src/rtl/simt/simt_execution_unit.v src/rtl/control/instruction_unit.v src/rtl/control/cycle_counter.v src/rtl/scoreboard/scoreboard.v src/rtl/scheduler/simple_scheduler.v src/rtl/scheduler/ready_scheduler.v src/rtl/top/simt_top.v testbench/integration/tb_scheduler_comparison.v
+vvp /tmp/tb_scheduler_comparison.vvp
+```
+
+Observed output: simple scheduler 4 cycles, readiness-aware scheduler 3 cycles.
+Tool: Icarus Verilog 12.0.

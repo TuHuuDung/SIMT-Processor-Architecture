@@ -15,6 +15,8 @@
 - Verify all active lanes follow the common issued instruction.
 - Run the same workload with simple and readiness-aware scheduling.
 - Confirm final values and cycle counts are captured consistently.
+- Run `tb_scheduler_comparison` to measure the two schedulers on the same
+  dependency workload and record the cycle counts in `results/raw/`.
 
 ## Regression rule
 

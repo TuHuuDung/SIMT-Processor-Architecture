@@ -5,7 +5,9 @@ module tb_instruction_unit;
     always #5 clk=~clk;
     instruction_unit dut(clk,reset,load,instruction_in,alu_op,lane_mask,instruction_valid);
     initial begin
-        reset=1; @(posedge clk); #1; reset=0; load=1; instruction_in=8'b10110111;
+        reset=1; @(posedge clk); #1; reset=0; load=1;
+        // {ALU op 101, lane mask 1011, valid 1}.
+        instruction_in={3'b101,4'b1011,1'b1};
         @(posedge clk); #1; if(alu_op!==3'b101 || lane_mask!==4'b1011 || !instruction_valid) $display("FAIL: decode"); else $display("PASS: decode");
         load=0; instruction_in=0; @(posedge clk); #1; if(alu_op!==3'b101 || lane_mask!==4'b1011 || !instruction_valid) $display("FAIL: hold"); else $display("PASS: hold"); $finish;
     end

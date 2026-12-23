@@ -11,8 +11,9 @@ module simple_scheduler #(
     always @* begin
         valid = 1'b0;
         group_id = {ID_WIDTH{1'b0}};
-        for (i = GROUPS-1; i >= 0; i = i-1) begin
-            if (request[i]) begin
+        // Scan upward and lock the first match: group 0 has highest priority.
+        for (i = 0; i < GROUPS; i = i+1) begin
+            if (request[i] && !valid) begin
                 valid = 1'b1;
                 group_id = i;
             end

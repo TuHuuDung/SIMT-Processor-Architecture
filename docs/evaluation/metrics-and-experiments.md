@@ -20,3 +20,10 @@ If the 8-lane version is feasible, additional comparisons may be added, but keep
 ## Measurement discipline
 
 Use identical workloads and clearly define the start/end of measurement. Record simulator/tool versions and configuration. Simulation cycle count is not real-world execution time; do not convert these results into claims of GPU-level speedup.
+
+The initial integrated scheduler comparison is defined in
+`testbench/integration/tb_scheduler_comparison.v`. It compares two requested
+operations in `simt_top`, one blocked on an in-flight prerequisite and one independent. The
+measured results and scope are recorded in `results/raw/scheduler-comparison.csv`
+and `report/draft/scheduler-comparison.md`. This comparison does not measure
+lane utilization or model a full software workload.
