@@ -12,4 +12,28 @@ Record each module's purpose, ports, state, and verification plan here before in
 | Readiness-aware scheduler | Select a ready group based on scoreboard status | `src/rtl/scheduler/` |
 | Top-level module | Connect the design for simulation/integration | `src/rtl/top/` |
 
-For every module, document: clock/reset behavior (if sequential), input/output widths, operation encoding, latency assumptions, and expected behavior for invalid or inactive inputs. Keep the initial interfaces small and consistent.
+## Implemented interface conventions
+
+- The ALU operation encoding is `000` add, `001` subtract, `010` AND,
+  `011` OR, `100` XOR, `101` invert A, `110` shift A left one, and `111`
+  shift A right one. Results wrap to eight bits; `zero` reflects the result.
+- `simt_execution_unit` and `simt_lane` are combinational. The packed buses
+  contain four 8-bit lanes, with lane 0 in bits `[7:0]`. Inactive lanes
+  produce zero results and zero flags.
+- `instruction_unit` captures an instruction on a rising edge when `load` is
+  high. Its encoding is `{alu_op[2:0], lane_mask[3:0], valid}`. Reset is
+  asynchronous active high.
+- `cycle_counter` increments on rising edges where `enable` is high and has an
+  asynchronous active-high reset.
+- `simt_top` connects the decoder, four-lane datapath, and cycle counter. It
+  does not connect the standalone scheduler or scoreboard.
+- Both schedulers are combinational fixed-priority selectors. The simple
+  scheduler selects the lowest numbered requested group; the ready scheduler
+  also requires that group's ready bit.
+- `scoreboard` tracks live groups and prerequisite masks. Completion retires a
+  group and clears its bit from all remaining dependency masks.
+- The optional pipeline files define a one-entry control register and a
+  valid/ready combinational controller; they are not instantiated by `simt_top`.
+
+These are educational interfaces with no memory system, instruction fetch,
+architectural register file, or automatic workload sequencing.

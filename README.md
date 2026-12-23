@@ -79,4 +79,7 @@ The `planning/team-responsibilities.md` file records the role split from the gro
 
 ## Current status
 
-Project scaffold created. RTL modules and testbenches are to be implemented and verified in the planned order.
+The educational RTL blocks and self-checking unit, scheduler, and integration
+testbenches are present. Run the manual Icarus commands in
+`sim/iverilog/README.md` to compile and simulate them. Simulation and design
+review are pending; no performance results are claimed by this repository.

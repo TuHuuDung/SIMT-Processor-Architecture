@@ -1,3 +1,4 @@
 # lane RTL
 
-Place the execution-lane module and lane-local result/data logic here. Define how an inactive lane behaves.
+`simt_lane` is combinational: it applies the shared ALU operation to its two
+8-bit operands. When `active` is low, both result and zero flag are zero.
