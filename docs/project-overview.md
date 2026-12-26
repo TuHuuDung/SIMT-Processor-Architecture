@@ -60,5 +60,6 @@ The result applies only to that testbench workload. See
 ## Evaluation scope
 
 Measured: cycle count and operations-per-cycle for the scheduler comparison.
-Not measured: lane utilization and synthesized resource usage. Simulation
-results are not real hardware timing and are not GPU-level speedup claims.
+Lane utilization is derived from the full lane mask, issue count, and elapsed
+cycles. Synthesized resource usage is not measured. Simulation results are not
+real hardware timing and are not GPU-level speedup claims.

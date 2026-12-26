@@ -24,6 +24,11 @@ not counted as one of the two measured operations.
 | Simple | 4 | 2 | 0.50 |
 | Readiness-aware | 3 | 2 | 0.67 |
 
+Both issued operations use all four lanes, giving 8 useful lane-operation slots.
+Available slots are 4 lanes multiplied by elapsed cycles. The derived lane
+utilization is 8/16 = **50%** for simple scheduling and 8/12 = **66.7%** for
+ready-aware scheduling. The waiting cycles count as idle lane opportunities.
+
 For this testbench workload, readiness-aware scheduling saves one cycle (25%
 fewer measured cycles) and raises measured throughput from 0.50 to 0.67
 operations per cycle. The simple scheduler selects blocked group 0 in cycles 0
@@ -39,8 +44,9 @@ two `simt_top` instances. The two groups use the same packed lane operands; the
 test checks that issued operations produce the expected lane results. The
 dependency completion timing is a testbench assumption, and the result only
 demonstrates the expected benefit when a blocked group and independent ready
-work overlap. It is not a general GPU speedup claim. Lane utilization and
-hardware resource usage are not measured by this test.
+work overlap. It is not a general GPU speedup claim. Lane utilization is
+derived from the full lane mask and cycle counts; it is not a separate RTL
+counter. Hardware resource usage is not measured by this test.
 
 ## Reproduction
 

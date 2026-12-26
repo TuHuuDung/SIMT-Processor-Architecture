@@ -7,6 +7,8 @@ module tb_simt_4lane;
     wire [3:0] zero_flags;
     simt_execution_unit uut (a_bus, b_bus, alu_op, lane_mask, result_bus, zero_flags);
     initial begin
+        $dumpfile("sim/gtkwave/tb_simt_4lane.vcd");
+        $dumpvars(0, tb_simt_4lane);
         a_bus={8'd100,8'd10,8'd4,8'd2}; b_bus={8'd50,8'd20,8'd5,8'd3};
         alu_op=3'b000; lane_mask=4'b1111; #1;
         if(result_bus !== {8'd150,8'd30,8'd9,8'd5}) $display("FAIL: all-lane add");

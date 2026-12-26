@@ -24,9 +24,10 @@ Topic submission: 28 October 2026
 The four-lane datapath, scoreboard, both schedulers, integrated `simt_top`, and
 their unit/integration tests are present. The same-workload comparison records
 4 cycles for simple scheduling and 3 for ready-aware scheduling. Eight-lane
-scaling is not implemented and is currently out of scope. Lane utilization and
-synthesis-resource results are not available. Remaining work is regression,
-team review of the report draft, and final presentation/submission.
+scaling is not implemented and is currently out of scope. Lane utilization can
+be derived from the full lane mask, issue count, and elapsed cycles. Synthesis-
+resource results are not available. Remaining work is regression, team review
+of the report draft, and final presentation/submission.
 
 This Markdown plan summarizes the uploaded Group 8 workbook. Use the workbook
 as the authoritative record if task ownership or dates are revised.

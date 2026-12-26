@@ -1,3 +1,6 @@
 # Report figures
 
-Store diagrams, screenshots, and waveform captures selected for inclusion in the report.
+The scheduler comparison chart is maintained in `results/figures/` beside the
+result tables. Keep report-specific architecture diagrams or selected waveform
+captures here; do not duplicate the results chart without a report-format
+reason.

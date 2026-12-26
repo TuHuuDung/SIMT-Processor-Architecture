@@ -27,8 +27,9 @@ waits?
 This is not a complete processor pipeline. There is no instruction memory,
 register file, automatic program sequencing, per-group operand storage, or
 write-back. The workload testbench provides group requests and completion
-events. Eight-lane scaling, lane utilization, and synthesis resource usage are
-not part of the current measurements.
+events. Eight-lane scaling and synthesis resource usage are not part of the
+current measurements. Lane utilization is derived from the full lane mask,
+issued operations, and elapsed cycles.
 
 ## Current result
 

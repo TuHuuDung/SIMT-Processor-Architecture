@@ -1,0 +1,577 @@
+\documentclass[12pt]{report}
+
+% Compile from report/final with:
+% latexmk -pdf -interaction=nonstopmode -halt-on-error Four-Lane-SIMT-Processor-with-Readiness-Aware-Scheduling.tex
+
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{graphicx}
+\usepackage{tikz}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{hyperref}
+\usepackage{caption}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue,
+    urlcolor=blue,
+    pdftitle={Four-Lane SIMT Processor with Readiness-Aware Scheduling},
+    pdfauthor={Ta Vu Linh, Hoang Duc Khanh, Bui Gia Huy, Cu Quang Minh, Vu The Vinh}
+}
+
+\lstdefinelanguage{Verilog}{
+    morekeywords={always,assign,begin,case,end,endcase,endgenerate,endmodule,
+        endmodule,for,generate,if,input,integer,module,output,parameter,reg,
+        wire,task},
+    sensitive=true,
+    morecomment=[l]//,
+    morecomment=[s]{/*}{*/},
+    morestring=[b]"
+}
+\lstset{
+    language=Verilog,
+    basicstyle=\ttfamily\small,
+    keywordstyle=\color{blue!70!black},
+    commentstyle=\color{gray!75!black},
+    stringstyle=\color{green!35!black},
+    numbers=left,
+    numberstyle=\tiny\color{gray},
+    stepnumber=1,
+    numbersep=8pt,
+    breaklines=true,
+    showstringspaces=false,
+    frame=single,
+    tabsize=4,
+    columns=fullflexible
+}
+
+\title{Four-Lane SIMT Processor with\\Readiness-Aware Scheduling}
+\author{Ta Vu Linh\\Hoang Duc Khanh\\Bui Gia Huy\\Cu Quang Minh\\Vu The Vinh\\\textit{[CS-365: Introduction to Computer Organization and Architecture]}}
+\date{December 27, 2026}
+
+\begin{document}
+
+\hypersetup{pageanchor=false}
+\pagenumbering{gobble}
+\maketitle
+\hypersetup{pageanchor=true}
+\pagenumbering{roman}
+
+\chapter*{Abstract}
+\addcontentsline{toc}{chapter}{Abstract}
+This project implements and verifies a small Verilog SIMT model with four
+8-bit execution lanes. One decoded instruction and lane mask are shared across
+the lanes. A scoreboard tracks live groups and unresolved dependencies. Two
+scheduler modes are compared: a simple fixed-priority scheduler and a
+readiness-aware fixed-priority scheduler. In the controlled testbench
+workload, both modes issue two operations, but the simple mode takes 4 cycles
+and the ready-aware mode takes 3. Derived lane utilization is 50.0\% and
+66.7\%, respectively. These results demonstrate behavior for one constructed
+testbench workload; they are not a general processor or GPU speedup claim.
+\clearpage
+\tableofcontents
+\clearpage
+\pagenumbering{arabic}
+
+\chapter{Introduction}
+
+Single Instruction, Multiple Thread (SIMT) execution applies common control to
+several lanes while each lane works on its own data. A group can be unable to
+issue while it waits for an operation or dependency to finish. A fixed-priority
+scheduler can keep selecting that blocked group. A readiness-aware scheduler
+can instead choose another requested group whose dependencies are clear.
+
+The project question is: \textit{For the same small dependency workload, can
+readiness-aware scheduling reduce simulated cycles by selecting independent
+ready work while an earlier group waits?}
+
+The work is intentionally introductory. It concentrates on the scheduler and
+scoreboard relationship using a four-lane datapath with an 8-bit ALU in each
+lane. It does not implement a complete processor or attempt to model a
+commercial GPU.
+
+\chapter{Design and Implementation}
+
+\section{ALU operation and lane datapath}
+
+The module \texttt{alu\_8bit} is combinational. It reads two 8-bit operands
+and a 3-bit operation code, then produces an 8-bit result and a zero flag. The
+result is limited to eight bits, so arithmetic overflow wraps around. The
+operation encoding is:
+
+\begin{table}[htbp]
+    \centering
+    \caption{ALU operation encoding.}
+    \label{tab:alu-operations}
+    \begin{tabular}{cl}
+        \toprule
+        Code & Operation \\
+        \midrule
+        000 & Add A and B \\
+        001 & Subtract B from A \\
+        010 & Bitwise AND \\
+        011 & Bitwise OR \\
+        100 & Bitwise XOR \\
+        101 & Invert A \\
+        110 & Shift A left by one bit \\
+        111 & Shift A right by one bit \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+The module \texttt{simt\_lane} wraps one ALU. When its active input is zero,
+it forces both the result and zero flag to zero. The
+\texttt{simt\_execution\_unit} instantiates four lanes in a generate loop.
+Lane 0 occupies bits \texttt{[7:0]} of each packed bus, lane 1 occupies
+\texttt{[15:8]}, and lane 3 occupies \texttt{[31:24]}. The ALU operation is
+shared; operands are lane-local. The lane mask controls which results are
+visible. These modules are combinational and do not contain result registers.
+
+\section{Instruction decoder and cycle counter}
+
+The 8-bit instruction format is
+\texttt{\{alu\_op[2:0], lane\_mask[3:0], valid\}}. The module
+\texttt{instruction\_unit} captures and decodes that word on a rising clock
+edge when \texttt{load} is high. Reset is asynchronous and active high. When
+load is low, the decoded operation, mask, and valid bit hold their previous
+values.
+
+The \texttt{cycle\_counter} is a 32-bit counter with asynchronous active-high
+reset. In \texttt{simt\_top}, its enable is true while the decoded instruction
+is valid and at least one group is requesting service. A waiting cycle is
+counted even when no lane issues an operation. This makes the counter an
+elapsed scheduling-cycle measure for the comparison test.
+
+\section{Scoreboard}
+
+The scoreboard contains one live bit and one prerequisite bit mask per group.
+An \texttt{add\_group} event marks a group live and clears its dependency mask.
+An \texttt{add\_dependency} event ORs prerequisite IDs into the selected live
+group's mask. The ready output for group \(g\) is:
+
+\[
+  ready[g] = live[g] \land (dependencies[g] = 0).
+\]
+
+On \texttt{complete\_group}, the scoreboard retires the completed group and
+clears its ID bit from every remaining dependency mask. A dependent group can
+then become ready. Scoreboard events are supplied by the testbench/top-level
+inputs; the ALU does not automatically create dependencies in this model.
+
+\section{Scheduler modes and issue path}
+
+Both schedulers are combinational and use fixed priority: lower group IDs have
+priority. The simple scheduler scans only \texttt{group\_request} and selects
+the first requested group. The ready-aware scheduler also requires the
+matching scoreboard ready bit. The distinction is only observable when a
+lower-ID request is blocked while another requested group is ready.
+
+The top-level selects one scheduler with \texttt{use\_ready\_scheduler}. It
+then checks readiness again in the issue gate. Therefore simple mode does not
+issue a blocked group; it stalls on that selection. Ready-aware mode can skip
+the blocked group and issue other ready work. The issue-valid signal gates the
+shared lane mask, so inactive issue cycles produce zero lane results.
+
+\section{Top-level connections and scope}
+
+\texttt{simt\_top} connects the instruction decoder, scoreboard, both
+schedulers, issue gate, four-lane execution unit, and cycle counter. The
+testbench supplies group requests, scoreboard events, instruction fields, and
+the packed operand buses. The top has no instruction memory, register file,
+per-group operand storage, automatic instruction sequence, or write-back
+stage. The optional pipeline controller and pipeline register modules are not
+instantiated by this top.
+
+The source files have separate jobs. The ALU and lane files describe the
+datapath; the instruction unit and cycle counter provide control state; the
+scoreboard and scheduler files decide which group may issue; and the top-level
+connects them. Table~\ref{tab:module-map} gives the role of every RTL file
+included in this design.
+
+\begin{table}[htbp]
+    \centering
+    \caption{RTL file responsibilities and connections.}
+    \label{tab:module-map}
+    \small
+    \begin{tabular}{>{\raggedright\arraybackslash}p{0.39\linewidth} p{0.53\linewidth}}
+        \toprule
+        File/module & Purpose in the design \\
+        \midrule
+        \texttt{alu\_8bit.v} & Performs the selected 8-bit arithmetic or logic operation and produces a zero flag. \\
+        \texttt{simt\_lane.v} & Wraps one ALU and zeros its outputs when its lane is inactive. \\
+        \texttt{simt\_execution\_unit.v} & Instantiates four lanes, slices the packed operands, and applies the four-bit lane mask. \\
+        \texttt{instruction\_unit.v} & Captures the 8-bit instruction and separates operation, lane mask, and valid bit. \\
+        \texttt{cycle\_counter.v} & Counts enabled scheduling cycles and clears on reset. \\
+        \texttt{scoreboard.v} & Tracks live groups and prerequisite bits, then marks groups ready when prerequisites finish. \\
+        \texttt{simple\_scheduler.v} & Selects the lowest-ID requested group without considering readiness. \\
+        \texttt{ready\_scheduler.v} & Selects the lowest-ID request whose scoreboard ready bit is set. \\
+        \texttt{simt\_top.v} & Connects decode, scoreboard, both schedulers, the issue gate, execution unit, and counter. \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+The pipeline controller and pipeline-register source files are present in the
+repository but are not instantiated by \texttt{simt\_top}; they are outside
+the measured design. Selected excerpts are printed in Appendix A, every RTL
+file used by the top is printed in Appendix B, and Appendix C contains the
+comparison testbench and recorded run output. These appendices are included
+in this PDF, so the report can be read and printed without opening separate
+source listings.
+
+\begin{figure}[htbp]
+    \centering
+    \begin{tikzpicture}[x=1cm,y=1cm]
+        \node[font=\bfseries] at (3.0,4.5) {Elapsed scheduling cycles};
+        \node[font=\bfseries] at (9.0,4.5) {Derived lane utilization};
+        \draw[gray] (0.8,0.8) -- (5.2,0.8);
+        \draw[gray] (6.8,0.8) -- (11.2,0.8);
+        \node[anchor=east] at (0.7,3.4) {Simple};
+        \node[anchor=east] at (0.7,2.3) {Ready-aware};
+        \fill[blue!60] (0.8,3.1) rectangle (4.8,3.7);
+        \fill[green!60!black] (0.8,2.0) rectangle (3.8,2.6);
+        \node[anchor=west] at (4.9,3.4) {4};
+        \node[anchor=west] at (3.9,2.3) {3};
+        \node[anchor=east] at (6.7,3.4) {Simple};
+        \node[anchor=east] at (6.7,2.3) {Ready-aware};
+        \fill[blue!60] (6.8,3.1) rectangle (9.0,3.7);
+        \fill[green!60!black] (6.8,2.0) rectangle (9.73,2.6);
+        \node[anchor=west] at (9.1,3.4) {50.0\%};
+        \node[anchor=west] at (9.83,2.3) {66.7\%};
+        \node at (3.0,0.35) {0 to 4 cycles};
+        \node at (9.0,0.35) {0 to 100\%};
+    \end{tikzpicture}
+    \caption{Cycle count and derived lane utilization for both schedulers on
+    the controlled four-lane workload.}
+    \label{fig:scheduler-comparison}
+\end{figure}
+
+\section{Waveform evidence}
+
+Figure~\ref{fig:gtkwave-trace} is the GTKWave capture supplied for the
+scheduler-comparison test. It shows the internal state of both
+\texttt{simt\_top} instances over the 0--90 ns simulation interval. The
+\texttt{ready\_} signals belong to the readiness-aware instance and the
+\texttt{simple\_} signals belong to the simple instance. The traces show the
+common clock and reset, dependency state, requests, ready bits, issue
+activity, results, and each cycle counter.
+
+At the beginning of the run, group 0 is requested but is not ready because it
+depends on group 2. The simple scheduler selects group 0 and its issue signal
+stays low while that dependency is outstanding. The ready-aware scheduler
+skips group 0 and issues independent group 1. After the testbench signals
+completion of group 2, group 0 becomes ready and both instances can issue it.
+The simple instance later issues group 1. This ordering is the visible reason
+the counters finish at four cycles for simple scheduling and three for
+readiness-aware scheduling.
+
+The screenshot also shows an \texttt{X} on \texttt{simple\_result} before
+the first valid simple issue. In four-state Verilog simulation, \texttt{X}
+means the value is unknown. The result bus is not meaningful during those
+cycles because \texttt{simple\_issue} is low; the comparison test checks the
+result only when the corresponding \texttt{did\_issue} signal is high. Once
+a valid issue occurs, the result is checked as four copies of 8-bit value 2.
+Therefore this pre-issue \texttt{X} is not counted as a bad calculation and
+does not affect the measured cycle result. The run does not initialize a
+separate output register merely to hold a cosmetic zero while no operation
+issues.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\textwidth]{figures/simt-scheduler-waveform.png}
+    \caption{GTKWave scheduler-comparison trace captured from the supplied
+    testbench run. Result values are interpreted only while the matching issue
+    signal is high.}
+    \label{fig:gtkwave-trace}
+\end{figure}
+
+\chapter{Verification Method}
+
+The RTL was compiled and simulated with Icarus Verilog 12.0. The regression
+contains 11 unit, scheduler, and integration testbenches. All 11 passed. The
+scheduler comparison instantiates two \texttt{simt\_top} modules, one per mode,
+and checks the lane results and cycle counts.
+
+The unit benches isolate the blocks before integration. The ALU test exercises
+all eight operation codes and checks the zero flag. Lane and execution-unit
+tests check active and masked behavior, including packed lane ordering. The
+instruction test checks field decode and that outputs hold when load is low.
+The counter test checks increment, hold, and reset. The scoreboard test adds a
+dependency, checks that it blocks the dependent group, completes the
+prerequisite, and checks that the dependent group becomes ready. Separate
+scheduler tests check lowest-ID priority and skipping unready requests. The
+integration tests then check connected blocks and compare both scheduler
+modes on identical inputs.
+
+Run the regression from the repository root with:
+
+\begin{lstlisting}[language={}] 
+powershell -ExecutionPolicy Bypass -File scripts/run_regression.ps1
+\end{lstlisting}
+
+\begin{table}[htbp]
+    \centering
+    \caption{Regression tests, purpose, and recorded result.}
+    \label{tab:regression}
+    \small
+    \begin{tabular}{p{0.32\linewidth} p{0.50\linewidth} c}
+        \toprule
+        Testbench & What it checks & Result \\
+        \midrule
+        \texttt{tb\_alu\_8bit} & Eight ALU operations and zero flag & PASS \\
+        \texttt{tb\_simt\_lane} & Active calculation and inactive-lane zeroing & PASS \\
+        \texttt{tb\_simt\_execution\_unit} & Four-lane packing and lane masks & PASS \\
+        \texttt{tb\_cycle\_counter} & Counter reset, increment, and hold & PASS \\
+        \texttt{tb\_instruction\_unit} & Instruction fields, load, and hold behavior & PASS \\
+        \texttt{tb\_scoreboard} & Group tracking, dependency blocking, and wake-up & PASS \\
+        \texttt{tb\_simple\_scheduler} & Lowest-ID request selection & PASS \\
+        \texttt{tb\_ready\_scheduler} & Lowest-ID ready request selection & PASS \\
+        \texttt{tb\_simt\_4lane} & Four-lane integration, masks, and zero flags & PASS \\
+        \texttt{tb\_simt\_top} & Connected top-level issue, results, and cycle count & PASS \\
+        \texttt{tb\_scheduler\_comparison} & Equal-workload outputs and cycle counts & PASS \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+The recorded run used Icarus Verilog 12.0 on December 26, 2026. All eleven
+testbenches passed. A test passes when it reaches its normal completion
+message without a failed assertion or simulator fatal error. The comparison
+bench additionally requires each issued operation to produce four copies of
+8-bit value 2 and requires final counts of four cycles for simple mode and
+three cycles for readiness-aware mode. Appendix C prints the full recorded
+regression summary and the comparison run output as text; those records are
+part of this report rather than external references.
+
+\chapter{Comparison Workload}
+
+At the start, groups 0 and 1 request service. Group 0 depends on group 2, which
+is already in flight. Group 1 is independent. Group 2 completes at the end of
+cycle 1. Groups 0 and 1 are the two measured operations; group 2 is a
+prerequisite and is not counted. Each issued operation uses all four lanes
+with operands 1 and 1, producing the value 2 in each lane.
+
+The comparison testbench initializes both top-level instances with the same
+instruction and dependency state. It then presents requests for groups 0 and
+1 in each instance. At the end of cycle 1, it sends a completion event for
+group 2 to both scoreboards. Each group issue is followed by a completion event
+so its request can be removed. Measurement stops when both requested groups
+have issued. This is a controlled scheduling experiment: group 2's completion
+is explicitly timed by the testbench, not generated by a modeled memory or
+long-latency execution unit.
+
+\begin{table}[htbp]
+    \centering
+    \caption{Expected scheduler trace.}
+    \label{tab:scheduler-trace}
+    \small
+    \begin{tabular}{@{}c p{0.30\linewidth} p{0.30\linewidth}@{}}
+        \toprule
+        Cycle & Simple scheduler & Ready-aware scheduler \\
+        \midrule
+        0 & Selects blocked group 0; no issue & Issues group 1 \\
+        1 & Waits; prerequisite completes at cycle end & Waits; prerequisite completes at cycle end \\
+        2 & Issues group 0 & Issues group 0 \\
+        3 & Issues group 1 & Work complete \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\chapter{Results}
+
+Elapsed scheduling cycles count each cycle with a valid instruction and at
+least one requested group, from the first request until all requested
+operations issue. Throughput is issued operations divided by elapsed cycles.
+Lane utilization is useful lane-operation slots divided by available lane
+slots. The lane mask is all ones for each issued operation.
+
+Throughput is computed as \(N_{issued}/C_{elapsed}\). Lane utilization is
+computed as \(N_{issued} \times N_{active\ lanes}/(C_{elapsed} \times
+N_{physical\ lanes})\). Here, both lane counts are four and all four are
+active for each issue, so utilization is the number of issue cycles divided
+by elapsed scheduling cycles.
+
+\begin{table}[htbp]
+    \centering
+    \caption{Scheduler comparison results.}
+    \label{tab:scheduler-results}
+    \begin{tabular}{lrrrr}
+        \toprule
+        Scheduler & Cycles & Operations & Throughput & Lane utilization \\
+        \midrule
+        Simple & 4 & 2 & 0.50 ops/cycle & 50.0\% \\
+        Ready-aware & 3 & 2 & 0.67 ops/cycle & 66.7\% \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+Both issued operations use all four lanes, giving 8 useful lane-operation
+slots. The simple scheduler has 16 available slots (4 lanes multiplied by 4
+cycles), so utilization is 8/16 = 50.0\%. The ready-aware scheduler has 12
+available slots (4 lanes multiplied by 3 cycles), so utilization is 8/12 =
+66.7\%. Readiness-aware scheduling therefore reduces the measured elapsed
+cycles by one, or 25\% relative to the simple scheduler. Throughput increases
+from 0.50 to 0.67 operations per cycle, a one-third increase for this
+workload. These values are reproduced above and in the raw run output printed
+in Appendix C; they do not depend on opening a separate CSV file.
+
+\chapter{Discussion and Conclusion}
+
+The ready-aware configuration issues independent group 1 while simple mode is
+stalled on group 0. This is why the constructed test finishes one cycle
+earlier. If the lowest-numbered requested group is already ready, both
+schedulers can make the same selection and this benefit does not occur.
+
+For this workload, readiness-aware scheduling reduces elapsed scheduling
+cycles from 4 to 3 and increases derived lane utilization from 50.0\% to
+66.7\%. This supports the expected benefit when independent ready work is
+available during a dependency wait, but the conclusion is limited to the
+testbench scenario.
+
+The prerequisite completion time is supplied by the testbench rather than
+calculated by prior ALU operations. Groups share one instruction and one packed
+operand pair. The model has no instruction memory, register file, per-group
+operand storage, automatic instruction sequencing, or write-back stage. The
+reported cycles are simulation counts, not real execution time. No synthesis
+resource estimate was made.
+
+The report includes the architecture, module roles, test method, all recorded
+test results, the scheduler workload, measured performance, the GTKWave
+evidence, and complete RTL and comparison-test listings. The reported gain
+applies only to the stated testbench workload and simulation model.
+
+\chapter*{References}
+\addcontentsline{toc}{chapter}{References}
+
+Patterson, David A., and John L. Hennessy. \textit{Computer Organization and
+Design: The Hardware/Software Interface}. Fifth edition, 2014.
+
+\appendix
+\chapter{Selected RTL Source Code}
+
+These short listings highlight the central logic. The full source files are
+included in Appendix B.
+
+\section{ALU operation logic}
+
+The operation cases below are from \texttt{src/rtl/alu/alu\_8bit.v}.
+
+\begin{lstlisting}[caption={ALU operation selection.},label={lst:alu-ops}]
+always @(*) begin
+    case (alu_op)
+        3'b000: result = a + b;
+        3'b001: result = a - b;
+        3'b010: result = a & b;
+        3'b011: result = a | b;
+        3'b100: result = a ^ b;
+        3'b101: result = ~a;
+        3'b110: result = a << 1;
+        3'b111: result = a >> 1;
+        default: result = 8'b00000000;
+    endcase
+end
+
+assign zero = (result == 8'b00000000);
+\end{lstlisting}
+
+\section{Scheduler selection logic}
+
+The simple selector scans from ID 0 and preserves its first match.
+
+\begin{lstlisting}[caption={Simple scheduler priority loop.},label={lst:simple-loop}]
+valid = 1'b0;
+group_id = {ID_WIDTH{1'b0}};
+for (i = 0; i < GROUPS; i = i+1) begin
+    if (request[i] && !valid) begin
+        valid = 1'b1;
+        group_id = i;
+    end
+end
+\end{lstlisting}
+
+The readiness-aware version adds a ready-bit check to the same priority scan.
+
+\begin{lstlisting}[caption={Ready-aware scheduler priority loop.},label={lst:ready-loop}]
+valid = 1'b0;
+group_id = {ID_WIDTH{1'b0}};
+for (i = 0; i < GROUPS; i = i+1) begin
+    if (request[i] && ready[i] && !valid) begin
+        valid = 1'b1;
+        group_id = i;
+    end
+end
+\end{lstlisting}
+
+\section{Scoreboard and top-level issue gate}
+
+The scoreboard marks a group ready only when it is live and has no unresolved
+dependency bits. Completion clears the completed group's bit from all
+dependency masks.
+
+\begin{lstlisting}[caption={Scoreboard ready condition.},label={lst:ready-condition}]
+assign ready[g] = live[g] &&
+                  (dependencies[g] == {GROUPS{1'b0}});
+\end{lstlisting}
+
+The top selects the chosen scheduler and gates the lane mask with issue-valid.
+
+\begin{lstlisting}[caption={Top-level scheduler and issue connection.},label={lst:issue-gate}]
+assign selected_valid = use_ready_scheduler ? ready_valid : simple_valid;
+assign selected_group = use_ready_scheduler ? ready_group : simple_group;
+assign issue_valid = instruction_valid && selected_valid &&
+                     ready_groups[selected_group];
+assign active_lane_mask = lane_mask & {4{issue_valid}};
+\end{lstlisting}
+
+\chapter{Complete RTL Source Listings}
+
+The following files are loaded from the project when this \texttt{.tex} file
+is compiled. They are printed into the resulting PDF, which can then be shared
+or printed without the source repository.
+
+\section{Datapath and instruction control}
+\lstinputlisting[caption={8-bit ALU.},label={lst:full-alu}]{../../src/rtl/alu/alu_8bit.v}
+\lstinputlisting[caption={Execution lane.},label={lst:full-lane}]{../../src/rtl/lane/simt_lane.v}
+\lstinputlisting[caption={Four-lane SIMT execution unit.},label={lst:full-execution-unit}]{../../src/rtl/simt/simt_execution_unit.v}
+\lstinputlisting[caption={Instruction decoder.},label={lst:full-instruction-unit}]{../../src/rtl/control/instruction_unit.v}
+\lstinputlisting[caption={Cycle counter.},label={lst:full-cycle-counter}]{../../src/rtl/control/cycle_counter.v}
+
+\section{Scheduler, scoreboard, and top-level integration}
+\lstinputlisting[caption={Simple fixed-priority scheduler.},label={lst:full-simple-scheduler}]{../../src/rtl/scheduler/simple_scheduler.v}
+\lstinputlisting[caption={Readiness-aware scheduler.},label={lst:full-ready-scheduler}]{../../src/rtl/scheduler/ready_scheduler.v}
+\lstinputlisting[caption={Dependency scoreboard.},label={lst:full-scoreboard}]{../../src/rtl/scoreboard/scoreboard.v}
+\lstinputlisting[caption={Integrated SIMT top.},label={lst:full-simt-top}]{../../src/rtl/top/simt_top.v}
+
+\chapter{Comparison Test and Recorded Output}
+
+The comparison test checks each issued operation's four lane results and then
+checks the cycle counts.
+
+\begin{lstlisting}[caption={Comparison test assertions.},label={lst:test-assertions}]
+if (simple_did_issue && simple_result !== {4{8'd2}})
+    $fatal(1, "Simple scheduler issued wrong lane results");
+if (ready_did_issue && ready_result !== {4{8'd2}})
+    $fatal(1, "Ready-aware scheduler issued wrong lane results");
+
+if (simple_cycles !== 4 || ready_cycles !== 3)
+    $fatal(1, "Unexpected counts: simple=%0d ready=%0d",
+           simple_cycles, ready_cycles);
+\end{lstlisting}
+
+The recorded regression summary was 11/11 passing. The scheduler comparison
+printed the following:
+
+\begin{lstlisting}[language={}]
+Simple scheduler cycles: 4
+Ready-aware scheduler cycles: 3
+PASS: connected ready-aware top saves 1 cycle(s)
+\end{lstlisting}
+
+\lstinputlisting[caption={Complete scheduler comparison testbench.},label={lst:full-comparison-testbench}]{../../testbench/integration/tb_scheduler_comparison.v}
+\lstinputlisting[caption={Full regression run summary.},language={}]{../../results/raw/regression-run.txt}
+\lstinputlisting[caption={Full scheduler comparison run output.},language={}]{../../results/raw/scheduler-comparison-run.txt}
+
+\end{document}

@@ -1,0 +1,9 @@
+Run date: 2026-12-26
+Simulator: Icarus Verilog 12.0
+Testbench: testbench/integration/tb_scheduler_comparison.v
+Result:
+
+Simple scheduler cycles: 4
+Ready-aware scheduler cycles: 3
+PASS: connected ready-aware top saves 1 cycle(s)
+testbench/integration/tb_scheduler_comparison.v:154: $finish called at 90000 (1ps)

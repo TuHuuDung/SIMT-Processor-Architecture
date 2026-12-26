@@ -1,7 +1,8 @@
 # Report drafts
 
-`report-outline.md` gives the proposed full-report structure.
-`scheduler-comparison.md` is the current results section draft. Add design and
-verification sections using the implemented interfaces and test results; keep
-unsupported measurements marked as not measured. The submitted copy belongs
-in `report/final/` after team review.
+`final-report-draft.md` is the report starter with design, code, test, result,
+and conclusion sections. `code-listings.md` contains the key RTL excerpts and
+links to full source files. `scheduler-comparison.md` is the detailed experiment
+write-up, and `report-outline.md` is a concise structure checklist. Add course
+details, citations, and any instructor-required sections before moving a
+reviewed copy to `report/final/`.

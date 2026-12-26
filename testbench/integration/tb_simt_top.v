@@ -40,6 +40,8 @@ module tb_simt_top;
     );
 
     initial begin
+        $dumpfile("sim/gtkwave/tb_simt_top.vcd");
+        $dumpvars(0, tb_simt_top);
         reset = 1;
         a_bus = {8'd4,8'd3,8'd2,8'd1};
         b_bus = {8'd4,8'd3,8'd2,8'd1};

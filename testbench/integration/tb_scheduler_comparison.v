@@ -75,6 +75,8 @@ module tb_scheduler_comparison;
     );
 
     initial begin
+        $dumpfile("sim/gtkwave/tb_scheduler_comparison.vcd");
+        $dumpvars(0, tb_scheduler_comparison);
         reset = 1;
         @(posedge clk); #1 reset = 0;
         @(negedge clk);

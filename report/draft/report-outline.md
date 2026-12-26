@@ -40,8 +40,9 @@ measured 4-cycle versus 3-cycle result with its testbench scope.
 - Report cycle count and throughput from
   `results/tables/scheduler-comparison.csv`.
 - Explain why the ready-aware case issues independent work during a wait.
-- Do not claim lane utilization or synthesis resource results; they were not
-  measured.
+- Report derived lane utilization using the full-lane-mask formula and label
+  it as calculated from the workload and cycle count.
+- Do not claim synthesis resource results; they were not measured.
 
 ## 6. Discussion and limitations
 
