@@ -12,15 +12,15 @@ requested group when the scoreboard says it is waiting on a dependency.
 The testbench starts with two requested operations. Group 0 depends on group 2,
 which is already in flight when measurement begins. Group 1 is independent.
 The in-flight prerequisite completes at the end of measured cycle 1. The
-scoreboard tracks group readiness, and the testbench instantiates both actual
-scheduler RTL modules. A cycle is counted for each scheduling opportunity from
+scoreboard tracks group readiness, and the testbench instantiates both modes of
+the integrated `simt_top`. A cycle is counted for each scheduling opportunity from
 the first request until both requested operations issue. The prerequisite is
 not counted as one of the two measured operations.
 
 ## Result
 
 | Scheduler | Cycles | Operations | Throughput (operations/cycle) |
-|---|---:|---:|---:|
+| --- | ---: | ---: | ---: |
 | Simple | 4 | 2 | 0.50 |
 | Readiness-aware | 3 | 2 | 0.67 |
 
@@ -44,11 +44,11 @@ hardware resource usage are not measured by this test.
 
 ## Reproduction
 
-From the repository root, compile and run:
+From the repository root, run the integrated regression (including this
+comparison test):
 
-```bash
-iverilog -g2012 -s tb_scheduler_comparison -o /tmp/tb_scheduler_comparison.vvp src/rtl/alu/alu_8bit.v src/rtl/lane/simt_lane.v src/rtl/simt/simt_execution_unit.v src/rtl/control/instruction_unit.v src/rtl/control/cycle_counter.v src/rtl/scoreboard/scoreboard.v src/rtl/scheduler/simple_scheduler.v src/rtl/scheduler/ready_scheduler.v src/rtl/top/simt_top.v testbench/integration/tb_scheduler_comparison.v
-vvp /tmp/tb_scheduler_comparison.vvp
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/run_regression.ps1
 ```
 
 Observed output: simple scheduler 4 cycles, readiness-aware scheduler 3 cycles.

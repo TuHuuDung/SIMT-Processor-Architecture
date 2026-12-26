@@ -1,0 +1,3 @@
+configuration,lanes,scheduler,workload,execution_cycles,completed_operations,throughput_ops_per_cycle,lane_utilization,tool_version
+4-lane simt_top,4,simple,blocked-group-with-independent-work,4,2,0.5,not measured,Icarus Verilog 12.0
+4-lane simt_top,4,readiness-aware,blocked-group-with-independent-work,3,2,0.6667,not measured,Icarus Verilog 12.0

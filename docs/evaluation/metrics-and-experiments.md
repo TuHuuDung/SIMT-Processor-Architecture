@@ -1,29 +1,45 @@
-# Evaluation plan
+# Evaluation plan and current experiment
 
-## Configurations
+## Comparison configurations
 
-| Configuration | Lanes | Scheduler | Purpose |
-|---|---:|---|---|
-| Baseline | 4 | Simple | Reference implementation |
-| Lane scaling | 8 | Simple | Observe the effect of increasing lane count |
-| Scheduling comparison | 4 | Readiness-aware | Compare scheduling approaches with the same workload |
+| Configuration | Datapath | Scheduler | Purpose |
+| --- | --- | --- | --- |
+| Baseline | Four 8-bit lanes | Simple fixed-priority | Reference behavior |
+| Comparison | Same four 8-bit lanes | Ready-aware fixed-priority | Skip a blocked request when independent ready work exists |
 
-If the 8-lane version is feasible, additional comparisons may be added, but keep workload and measurement rules consistent.
+Both configurations run as `simt_top` instances in
+`testbench/integration/tb_scheduler_comparison.v` with the same instruction,
+operands, dependency setup, and completion timing.
 
 ## Metrics
 
-- Execution cycles: cycles from the agreed start event to completion.
-- Throughput: completed operations divided by measured cycles.
-- Lane utilization: useful active-lane work divided by available lane opportunities, using a clearly documented counting rule.
-- Resource estimates: synthesis results such as logic/register usage, only if a supported synthesis tool is available.
+- **Elapsed scheduling cycles:** cycles with a valid instruction and at least
+  one requested group, from the first request through the issue of the final
+  requested operation. Wait cycles count.
+- **Throughput:** requested operations issued divided by elapsed scheduling
+  cycles.
+- **Lane utilization:** not measured by the current comparison.
+- **Hardware resource use:** not measured; no synthesis result is available.
 
-## Measurement discipline
+## Current experiment
 
-Use identical workloads and clearly define the start/end of measurement. Record simulator/tool versions and configuration. Simulation cycle count is not real-world execution time; do not convert these results into claims of GPU-level speedup.
+The testbench starts with groups 0 and 1 requesting service. Group 0 depends on
+group 2, which is modeled as already in flight. Group 1 is independent. Group 2
+completes at the end of cycle 1. The two measured operations are the requested
+groups 0 and 1; the prerequisite operation is excluded.
 
-The initial integrated scheduler comparison is defined in
-`testbench/integration/tb_scheduler_comparison.v`. It compares two requested
-operations in `simt_top`, one blocked on an in-flight prerequisite and one independent. The
-measured results and scope are recorded in `results/raw/scheduler-comparison.csv`
-and `report/draft/scheduler-comparison.md`. This comparison does not measure
-lane utilization or model a full software workload.
+| Scheduler | Cycles | Operations issued | Throughput |
+| --- | ---: | ---: | ---: |
+| Simple | 4 | 2 | 0.50 operations/cycle |
+| Ready-aware | 3 | 2 | 0.67 operations/cycle |
+
+The raw records are in `results/raw/scheduler-comparison.csv`. A report-ready
+discussion is in `report/draft/scheduler-comparison.md`.
+
+## Interpretation and limits
+
+The result shows the expected effect for this constructed case: simple mode
+keeps selecting blocked group 0, while ready-aware mode issues independent
+group 1 during the wait. The external completion time is a testbench input, and
+dependency values are not produced by the ALU. This is an educational
+simulation result, not a general processor or GPU speedup claim.

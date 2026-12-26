@@ -1,16 +1,17 @@
 # Module specifications
 
-Record each module's purpose, ports, state, and verification plan here before integration.
+This page records the implemented RTL responsibilities and shared interface
+conventions.
 
 | Module | Responsibility | Planned location |
-|---|---|---|
+| --- | --- | --- |
 | 8-bit ALU | Perform the selected arithmetic/logic operations for one lane | `src/rtl/alu/` |
-| Execution lane | Hold lane-local data/results and use the ALU | `src/rtl/lane/` |
+| Execution lane | Apply the shared operation to lane-local operands; mask inactive output | `src/rtl/lane/` |
 | SIMT execution unit | Broadcast common instruction/control and apply lane mask across lanes | `src/rtl/simt/` |
 | Simple scheduler | Baseline group selection | `src/rtl/scheduler/` |
 | Scoreboard | Track dependencies and group readiness | `src/rtl/scoreboard/` |
 | Readiness-aware scheduler | Select a ready group based on scoreboard status | `src/rtl/scheduler/` |
-| Top-level module | Connect the design for simulation/integration | `src/rtl/top/` |
+| Top-level module | Connect decoder, scoreboard, scheduler choice, four-lane unit, and counter | `src/rtl/top/` |
 
 ## Implemented interface conventions
 

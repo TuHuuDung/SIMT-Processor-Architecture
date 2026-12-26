@@ -1,23 +1,32 @@
-# Verification plan
+# Verification plan and status
 
-## Unit tests
+## Unit coverage
 
-- ALU: test every implemented operation, boundary values, and expected result/flags.
-- Execution lane: verify input selection, result register behavior, and reset behavior if applicable.
-- Lane mask: verify active lanes update and inactive lanes do not perform a lane result write.
-- Scoreboard: verify dependency insertion, readiness, completion, and dependent-group wake-up.
-- Scheduler: verify simple selection and ready-group selection, including the case where an earlier group is waiting.
+- ALU operations and zero flag: `tb_alu_8bit`.
+- Combinational lane results and inactive-lane behavior: `tb_simt_lane`.
+- Four-lane packing and masks: `tb_simt_execution_unit`.
+- Instruction field decode and hold behavior: `tb_instruction_unit`.
+- Counter increment, hold, and reset: `tb_cycle_counter`.
+- Dependency insertion, ready state, and wake-up: `tb_scoreboard`.
+- Lowest-ID selection and blocked-group skipping: the two scheduler benches.
 
-## Integration tests
+## Integration coverage
 
-- Run the 4-lane SIMT unit with all lanes active.
-- Run with selected lanes inactive using different lane masks.
-- Verify all active lanes follow the common issued instruction.
-- Run the same workload with simple and readiness-aware scheduling.
-- Confirm final values and cycle counts are captured consistently.
-- Run `tb_scheduler_comparison` to measure the two schedulers on the same
-  dependency workload and record the cycle counts in `results/raw/`.
+- `tb_simt_4lane` checks lane masks and zero flags.
+- `tb_simt_top` checks the connected scoreboard, scheduler, decoder, datapath,
+  and cycle counter.
+- `tb_scheduler_comparison` runs the same controlled workload through simple
+  and ready-aware `simt_top` instances and checks the cycle counts and lane
+  results.
 
-## Regression rule
+The latest full regression ran 11 benches successfully with Icarus Verilog
+12.0. Run it again after RTL or testbench changes with
+`powershell -ExecutionPolicy Bypass -File scripts/run_regression.ps1` from the
+repository root.
 
-After changing RTL or interfaces, rerun the relevant unit tests and the full integration workload. Keep test vectors and expected results in version control; do not commit generated waveform files unless they are intentionally selected as report evidence.
+## Known verification limits
+
+No randomized tests, formal checks, synthesis checks, automatic instruction
+stream, or ALU-generated dependency flow are included. The performance bench
+uses an externally timed prerequisite completion as described in
+`docs/evaluation/metrics-and-experiments.md`.
